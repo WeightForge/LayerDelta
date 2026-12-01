@@ -526,6 +526,7 @@ export function TensorInspector({source, checkpoint, other, tensor: t, status, c
             <label><input type="checkbox" checked={tint} onChange={e => setTint(e.target.checked)}/>Tint</label></>}
         {shown && !(scale.kind === "constant" && panes[0]?.zero && panes[1]?.zero) &&
           <ScaleLegend scale={scale} mode={scaleMode} setMode={setScaleMode} mean={canReadStats && fullCount <= 2 ** 24 ? mean ?? 0 : null}/>}
+        {shown&&!scale.note&&<span className="tb-meta">scale: this selection</span>}
       </div>
       {pending && <div role="status" className="tb-read-status">
         {flats ? "Reading " + count(flatCount) + " values" :

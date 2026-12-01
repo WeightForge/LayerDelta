@@ -1,4 +1,4 @@
-import {useEffect, useMemo, useRef, useState} from "react";
+import {useEffect, useMemo, useRef, useState, type ReactNode} from "react";
 import type {Group, NavigatorData, NodeDetail} from "./navigatorSource";
 import {axisTotal, graphBounds, layoutGraph, parentPath, roleNode, shortOp, tail, under, valueRefs} from "./navigatorModel";
 
@@ -8,10 +8,11 @@ type Zoom = "fit" | "group" | "group-all" | number;
 const groupMargin = 24;
 
 export function NavigatorCanvas({data, details, scope, expanded, selection, group, members, overlay, matching, searching, unit, showDetails, connectionsReady,
-  onSelect, onScope, onExpand, onOverlay}: {
+  onSelect, onScope, onExpand, onOverlay, controls}: {
   data: NavigatorData; details: Record<string, NodeDetail>; scope: string; expanded: Set<string>; selection: string;
   group?: Group; members: Set<string>; overlay: Overlay; matching: Set<string>; searching: boolean; unit: number; showDetails: boolean; connectionsReady: boolean;
   onSelect: (id: string) => void; onScope: (path: string) => void; onExpand: (path: string) => void; onOverlay: (value: Overlay) => void;
+  controls?: ReactNode;
 }) {
   const layout = useMemo(() => layoutGraph(data.nodes, details, scope, expanded), [data.nodes, details, scope, expanded]);
   const viewport = useRef<HTMLDivElement>(null);
@@ -109,6 +110,7 @@ export function NavigatorCanvas({data, details, scope, expanded, selection, grou
   const tooMany = layout.boxes.length > 600;
   return <section className="an-canvas" aria-label="Graph canvas">
     <div className="an-canvas-bar">
+      {controls}
       <nav aria-label="Graph scope" className="an-breadcrumb">
         <button onClick={() => onScope("")} aria-current={!scope ? "location" : undefined}>root</button>
         {crumbs.map((part, i) => <span key={i}> / <button aria-current={i === crumbs.length - 1 ? "location" : undefined}

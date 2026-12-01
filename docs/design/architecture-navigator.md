@@ -27,6 +27,8 @@ Non-goals for v0.3: activations and evaluation in the graph (v0.4); running user
 
 ## 3. Information architecture
 
+The main workbench now offers **2D / 3D** as two presentations of the same Architecture checkpoint, selection and unit. 2D is the initial view; `view=3d` is URL state only. The 3D presentation drills into bounded, real checkpoint tensor windows, with structural coupling and measured comparison deltas separately labelled. See [Tensor geometry in Architecture](tensor-navigator-3d.md) for request limits, scale domains, supported shapes and live evidence.
+
 Same Desktop shell as the tensor browser. The rail gains **Architecture** directly below **Tensors**. Both share the context bar (checkpoint picker, Compare with, Import…, `?`), and the context bar gains a **graph status** item:
 
 `graph: builtin · unet-like · 948 axes · 912 derived (96.2%) · 1 opaque op · 2 open groups`, or `no graph attached` with *Attach…*.
@@ -210,10 +212,12 @@ The [rev7 sketch](../architecture/v0.3-graph-semantics.md) §5 covers most of wh
 | `[` `]` | previous / next unit in the selected group |
 | `o` | cycle overlay |
 | `t` | open the selection in Tensors |
+| `v` | switch 2D / 3D when the selection has parameter tensors |
 | `p` / `Ctrl+Enter` | plan / apply in the edit panel (apply asks nothing more, the plan is the confirmation) |
 | `?` | shortcut sheet |
 
 - The **outline and inspector carry everything** the canvas shows: every frame is an outline row, every member is an inspector row, every highlight is also a text list. The canvas is `role=application` only while focused, with arrow keys moving between nodes in layout order and a live region announcing *"conv2d n7 in enc2.0, member of g_7f3a…, unit 5"*.
+- In the 3D tensor canvas, `←/→` (or `[`/`]`) select a unit, `↑/↓` select a kernel plane, `Home/End` select the first/last unit, `Enter` pins the shared value/Δ readout, `Esc` focuses the inspector's exact `ValueGrid`, and `t` opens the exact bounded slice in Tensors. It is one canvas tab stop with a polite live region; native selectors remain native controls. Value cells stay square, all depth is between planes, and no camera or slab animation is used. Unknown axis roles remain indexed labels.
 - Colour is never the only signal: members have outline + badge + list, opaque has hatch + glyph + text, provenance has rule style + word, open groups have `◌` + text.
 - Contrast, targets and reduced motion as in tensor-browser §8 (rows 28px, controls ≥ 32px, no animated layout).
 
