@@ -1,0 +1,66 @@
+.an-view-switch {display: flex; gap: 3px; flex-shrink: 0}
+.an-view-switch [aria-pressed=true],.tn3-toolbar [aria-pressed=true] {border-color: var(--accent); color: var(--accent)}
+.tn3 {display: flex; flex: 1; flex-direction: column; min-height: 0; min-width: 0; font: var(--t-12)/1.5 var(--font-text); --diff-mask:var(--changed-outline)}
+.tn3-toolbar {display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 10px; border-bottom: 1px solid var(--line)}
+.tn3-toolbar label {display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; flex: 1}
+.tn3-toolbar select {min-width: 0; max-width: 100%; font: 11px var(--font-mono)}
+.tn3-toolbar>div {display: flex; gap: 4px}
+.tn3-scroll {overflow: auto; min-width: 0; padding: 8px; display: flex; flex-direction: column; gap: 4px}
+.tn3-scroll h2 {font: 14px var(--font-mono)}
+.tn3-meta {color: var(--ink-2); font: 11px/1.6 var(--font-mono); overflow-wrap: anywhere}
+.tn3-overview svg {display: block; width: 100%; height: 62px}
+.tn3-overview text {fill: var(--ink-2); font: 12px var(--font-mono)}
+.tn3-overview p {font-size: 11px; color: var(--ink-2)}
+.tn3-unit {display: flex; align-items: center; gap: 8px; font-size: 12px}
+.tn3-unit input {width: 75px}
+.tn3-caption {overflow-wrap: anywhere}
+.tn3 .tb-legend {display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 30px}
+.tn3 .tb-ramp {position: relative; width: 160px; height: 10px}
+.tn3-legend[data-zero=true] .tb-ramp::after {content: "0"; position: absolute; top: 8px; left: 50%; font: 10px var(--font-mono); color: var(--ink); border-top: 3px solid var(--ink)}
+.tn3-legend {padding-bottom: 10px}
+.tn3 .tb-legend select {width: auto; font-size: 11px}
+.tn3-planes {display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; border-right: 1px solid var(--line-strong); padding-right: 4px}
+.tn3-planes[data-kernels=true] {grid-template-columns: repeat(4,minmax(0,1fr))}
+.tn3-planes[data-kernels=true][data-large=true] {grid-template-columns:repeat(auto-fit,minmax(308px,1fr))}
+.tn3-planes figure {min-width: 0; margin: 0; overflow: auto}
+.tn3-planes figcaption {font: 11px var(--font-mono); margin-bottom: 4px}
+.tn3-planes svg {display: block; max-width: 100%; flex-shrink: 0}
+.tn3-planes text {font: 8.5px var(--font-mono)}
+.tn3-planes figure[data-focused=true] {outline:2px solid var(--focus); outline-offset:2px}
+.tn3-scene:focus-visible {outline:2px solid var(--focus); outline-offset:2px}
+.tn3-data-pair {display:grid; gap:12px; min-width:0}
+.tn3-data-pair[data-wide=true] {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.tn3-value-set,.tn3-delta {min-width:0}
+.tn3-delta {padding-top:8px; border-top:1px solid var(--line-strong)}
+.tn3-delta-cue {color:var(--ink-2);font:11px var(--font-mono)}
+.tn3-zero-hatch {stroke:var(--changed-outline);stroke-width:1;fill:none}
+.tn3-readout {display:block;min-height:24px;padding-top:5px;font:11px/1.6 var(--font-mono);overflow-wrap:anywhere}
+.tn3-domain {color:var(--ink-2);font:10px var(--font-mono)}
+.tn3-structure>svg {width:100%;height:25px}
+.tn3-structure>div {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.tn3-structure button {display:grid;gap:4px;min-width:0;text-align:left;background:none;border:1px solid var(--line-strong);font:10px var(--font-mono);overflow-wrap:anywhere}
+.tn3-structure button span {color:var(--ink-2)}
+.tn3-minimap {width:100%;height:34px;flex-shrink:0}
+.tn3-defs {position:absolute;pointer-events:none}
+.an-compare {display:flex;align-items:center;gap:6px;font:11px var(--font-text);margin-left:auto;max-width:300px}
+.an-compare select {width:160px;font:11px var(--font-mono)}
+.an-view-reason {padding:8px}
+.tn3-axes {display: flex; flex-wrap: wrap; gap: 4px}
+.tn3-axes .an-role {padding: 1px 4px; min-height: 19px}
+.tn3-text {padding: 12px; border-bottom: 1px solid var(--line); min-width: 0}
+.tn3-text>.tb-value-scroll {position: relative; height: 260px; overflow: auto; font: 11px var(--font-mono)}
+.tn3-text :is(.tb-value-head,.tb-value-row) {display: flex; position: absolute; height: 28px}
+.tn3-text .tb-value-head {top: 0; z-index: 2; background: var(--surface)}
+.tn3-text .tb-value-scroll>div {position: relative; padding-top: 28px}
+.tn3-text .tb-value {position: absolute; height: 28px; padding: 5px; white-space: nowrap}
+.tn3-text .tb-value[aria-selected=true] {box-shadow:inset 0 0 0 2px var(--focus)}
+.tn3-text .tb-value[data-nonfinite=true] {color:var(--neg)}
+.tn3-text .tb-value-index {position: sticky; left: 0; background: var(--surface); padding: 5px; z-index: 1}
+.an-panes:has(.tn3) {grid-template-columns: 240px minmax(0,1fr) 360px}
+.an-workspace {container-type: inline-size}
+@container(max-width:1179px) {
+  .an-panes:has(.tn3) {grid-template-columns: 240px minmax(0,1fr); overflow: auto}
+  .an-panes:has(.tn3) .an-inspector {grid-column: 1/-1; height: 500px; border-top: 1px solid var(--line)}
+  .an-panes:has(.tn3) .an-graph-pane {min-height: max(600px,calc(100dvh - 148px))}
+}
+@media(max-width:650px) {.an-panes:has(.tn3) {grid-template-columns: minmax(0,1fr)} .tn3-planes[data-kernels=true] {grid-template-columns: repeat(2,minmax(0,1fr))}}

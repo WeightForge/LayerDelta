@@ -15,7 +15,7 @@ export type Envelope<T, R = Record<string, unknown>, F = CheckpointFingerprint> 
   fingerprints: F;
   side_effects: []; truncated: boolean; cursor: string | null;
 };
-export type Role = {axis: number | null; role: string; provenance: string; basis: string; factors?: {size: number; name: string}[]};
+export type Role = {axis: number | null; role: string; provenance: string; basis: string; factors?: {size: number; name: string | null}[]};
 export type Tensor = {
   name: string; dtype: string; shape: number[]; numel: number; nbytes: number; editable: boolean;
   read_only_reason: "dtype_not_editable" | null; shard: string | null;
@@ -109,12 +109,12 @@ export type ModelDiffReply = Envelope<ModelDiff, ModelDiffResolved, DiffFingerpr
 export type DiffReply<T> = Envelope<T, SelectionDiffResolved, DiffFingerprint>;
 export interface TensorDataSource {
   describe(id: string, request: DescribeRequest): Promise<Envelope<Description, {name_glob: string | null; limit: number}>>;
-  read_tensor(id: string, request: ReadRequest): Promise<Envelope<Read, ReadResolved>>;
-  stats(id: string, request: StatsRequest): Promise<Envelope<Stats, StatsResolved>>;
-  diff(a: string, b: string, request: ModelDiffRequest): Promise<ModelDiffReply>;
-  diff(a: string, b: string, request: UnitDiffRequest): Promise<DiffReply<UnitDiff>>;
-  diff(a: string, b: string, request: SummaryDiffRequest): Promise<DiffReply<SelectionDiff>>;
-  diff(a: string, b: string, request: ValueDiffRequest): Promise<DiffReply<ValueDiff>>;
+  read_tensor(id: string, request: ReadRequest, signal?: AbortSignal): Promise<Envelope<Read, ReadResolved>>;
+  stats(id: string, request: StatsRequest, signal?: AbortSignal): Promise<Envelope<Stats, StatsResolved>>;
+  diff(a: string, b: string, request: ModelDiffRequest, signal?: AbortSignal): Promise<ModelDiffReply>;
+  diff(a: string, b: string, request: UnitDiffRequest, signal?: AbortSignal): Promise<DiffReply<UnitDiff>>;
+  diff(a: string, b: string, request: SummaryDiffRequest, signal?: AbortSignal): Promise<DiffReply<SelectionDiff>>;
+  diff(a: string, b: string, request: ValueDiffRequest, signal?: AbortSignal): Promise<DiffReply<ValueDiff>>;
   query(id: string, request: Query): Promise<Envelope<{matched: number; offset: number; matches: Match[]}>>;
 }
 
@@ -134,16 +134,16 @@ async function inspectRequest<T>(send: () => Promise<T>): Promise<T> {
   }
 }
 
-function inspectPost<T>(id: string, op: string, request: unknown) {
-  return inspectRequest(() => post<T>(inspectRoute(id, op), request));
+function inspectPost<T>(id: string, op: string, request: unknown, signal?: AbortSignal) {
+  return inspectRequest(() => post<T>(inspectRoute(id, op), request, false, signal));
 }
 
-function diff(a: string, b: string, request: ModelDiffRequest): Promise<ModelDiffReply>;
-function diff(a: string, b: string, request: UnitDiffRequest): Promise<DiffReply<UnitDiff>>;
-function diff(a: string, b: string, request: SummaryDiffRequest): Promise<DiffReply<SelectionDiff>>;
-function diff(a: string, b: string, request: ValueDiffRequest): Promise<DiffReply<ValueDiff>>;
-function diff(a: string, b: string, request: ModelDiffRequest | UnitDiffRequest | SummaryDiffRequest | ValueDiffRequest) {
-  return inspectPost<ModelDiffReply | DiffReply<SelectionDiff | UnitDiff | ValueDiff>>(a, "diff", {...request, other: b});
+function diff(a: string, b: string, request: ModelDiffRequest, signal?: AbortSignal): Promise<ModelDiffReply>;
+function diff(a: string, b: string, request: UnitDiffRequest, signal?: AbortSignal): Promise<DiffReply<UnitDiff>>;
+function diff(a: string, b: string, request: SummaryDiffRequest, signal?: AbortSignal): Promise<DiffReply<SelectionDiff>>;
+function diff(a: string, b: string, request: ValueDiffRequest, signal?: AbortSignal): Promise<DiffReply<ValueDiff>>;
+function diff(a: string, b: string, request: ModelDiffRequest | UnitDiffRequest | SummaryDiffRequest | ValueDiffRequest, signal?: AbortSignal) {
+  return inspectPost<ModelDiffReply | DiffReply<SelectionDiff | UnitDiff | ValueDiff>>(a, "diff", {...request, other: b}, signal);
 }
 
 export const httpTensorSource: TensorDataSource = {
@@ -154,8 +154,8 @@ export const httpTensorSource: TensorDataSource = {
     if (cursor) query.set("cursor", cursor);
     return inspectRequest(() => get(inspectRoute(id, "describe") + "?" + query));
   },
-  read_tensor: (id, request) => inspectPost(id, "read-tensor", request),
-  stats: (id, request) => inspectPost(id, "stats", request),
+  read_tensor: (id, request, signal) => inspectPost(id, "read-tensor", request, signal),
+  stats: (id, request, signal) => inspectPost(id, "stats", request, signal),
   diff,
   query: (id, request) => inspectPost(id, "query", request),
 };

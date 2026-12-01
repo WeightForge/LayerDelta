@@ -1,4 +1,4 @@
-import {useEffect, useState} from "react";
+import {useEffect, useState, type ReactNode} from "react";
 import type {GraphTensor, Group, Member, NodeDetail, Role} from "./navigatorSource";
 import {groupProfile} from "./navigatorSource";
 import {bucketLit, roleNode, shortGroup, shortOp, unitAt} from "./navigatorModel";
@@ -7,11 +7,11 @@ import {inspectErrorText} from "./tensorSource";
 
 export type Tab = "Node" | "Group" | "Tensor";
 const tabs: Tab[] = ["Node", "Group", "Tensor"];
-export type OpenTensor = (checkpoint: string, tensor?: string, importing?: boolean, slice?: string) => void;
+export type OpenTensor = (checkpoint: string, tensor?: string, importing?: boolean, slice?: string, compare?: string) => void;
 
 function roleLabel(role: Role) {
   if (role.provenance === "unknown") return "unknown";
-  return role.factors?.length ? "packed " + role.factors.map(f => f.name + " " + f.size).join(" × ") : role.role;
+  return role.factors?.length ? "packed " + role.factors.map(f => (f.name ? f.name + " " : "") + f.size).join(" × ") : role.role;
 }
 
 function boundaryText(reason: string) {
@@ -35,23 +35,24 @@ function MemberStrip({member, dimension, group, unit, setUnit}: {member: Member;
   </div>;
 }
 
-export function NavigatorInspector({checkpoint, tab, setTab, node, module, tensor, group, groups, tensors, unit, setUnit, onSelect, onNode, openTensor, graph, nodeError}: {
+export function NavigatorInspector({checkpoint, tab, setTab, node, module, tensor, group, groups, tensors, unit, setUnit, onSelect, onNode, openTensor, graph, nodeError, children, profile: showProfile = true}: {
   checkpoint: string; tab: Tab; setTab: (value: Tab) => void; node?: NodeDetail; module?: string; tensor?: GraphTensor; group?: Group;
   groups: Group[]; tensors: Map<string, GraphTensor>; unit: number; setUnit: (unit: number) => void;
   onSelect: (id: string) => void; onNode: (id: string) => void; openTensor: OpenTensor; graph: boolean; nodeError?: string;
+  children?: ReactNode; profile?: boolean;
 }) {
   const profileMember = group?.members.find(m => m.role === "out_unit") ?? group?.members[0];
   const profileKey = group ? checkpoint + "/" + group.group_id : "";
   const [profile, setProfile] = useState<{key: string; values?: Map<number, number | null>; error?: string}>();
   const [copyStatus, setCopyStatus] = useState("");
   useEffect(() => {
-    if (!group || !profileMember || !group.size || tab !== "Group") return;
+    if (!showProfile || !group || !profileMember || !group.size || tab !== "Group") return;
     const controller = new AbortController();
     groupProfile(checkpoint, group, profileMember, controller.signal)
       .then(values => {if (!controller.signal.aborted) setProfile({key: profileKey, values});})
       .catch(error => {if (!controller.signal.aborted) setProfile({key: profileKey, error: inspectErrorText(error)});});
     return () => controller.abort();
-  }, [checkpoint, group, profileKey, profileMember, tab]);
+  }, [checkpoint, group, profileKey, profileMember, tab, showProfile]);
   const values = profile?.key === profileKey ? profile.values : undefined;
   const maximum = Math.max(1e-12, ...(values ? [...values.values()].map(n => n ?? 0) : []));
   const groupById = new Map(groups.map(g => [g.group_id, g]));
@@ -89,6 +90,7 @@ export function NavigatorInspector({checkpoint, tab, setTab, node, module, tenso
     }}>{tabs.map(name => <button key={name} id={"an-tab-" + name} type="button" role="tab" aria-selected={tab === name}
       tabIndex={tab === name ? 0 : -1} aria-controls="an-inspector-panel" onClick={() => setTab(name)}>{name}</button>)}</div>
     <div id="an-inspector-panel" role="tabpanel" aria-labelledby={"an-tab-" + tab} tabIndex={0}>
+      {children}
       {tab === "Node" && (node ? <>
         <section className="an-section"><h2>{shortOp(node.op)}</h2>
           <p className="an-meta">{node.id} · {node.module_path || "root"}</p>
@@ -125,7 +127,7 @@ export function NavigatorInspector({checkpoint, tab, setTab, node, module, tenso
               onChange={e => {if (e.target.value) setUnit(+e.target.value);}}/></label>
             <button aria-label="Next unit" onClick={() => setUnit(unit + 1)} disabled={unit >= group.size - 1}>+</button>
           </div>
-          {profileMember && <div className="an-group-profile"><p className="an-meta">L2 of {profileMember.tensor} · axis {profileMember.axis}
+          {showProfile && profileMember && <div className="an-group-profile"><p className="an-meta">L2 of {profileMember.tensor} · axis {profileMember.axis}
             {group.size > 64 && " · first 64 units"}</p>
             {values ? <div className="an-profile-bars" aria-label="Group L2 profile">{[...values].sort(([a], [b]) => a - b).map(([i, v]) =>
               <button type="button" key={i} tabIndex={-1} aria-label={"Unit " + i + ", L2 " + (v ?? "unavailable")}

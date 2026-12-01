@@ -5,6 +5,7 @@ import {attachGraph, getGraphNode, loadNavigator, type NavigatorData, type NodeD
 import {axisTotal, groupNodes, outline, outlineMatches, shortOp, tail, under, type Row} from "./navigatorModel";
 import {NavigatorCanvas, overlays, type Overlay} from "./NavigatorCanvas";
 import {NavigatorInspector, type OpenTensor, type Tab} from "./NavigatorInspector";
+import {selectionTensors, TensorNavigator3D, TensorSlabValues, useTensorSlab} from "./TensorNavigator3D";
 import "./architectureNavigator.css";
 
 const toggle = (items: Set<string>, item: string) => {
@@ -13,15 +14,15 @@ const toggle = (items: Set<string>, item: string) => {
   return next;
 };
 const query = () => new URLSearchParams(location.search);
-function saveLocation(id: string, selection = "", unit = 0, scope = "") {
+function saveLocation(id: string, selection = "", unit = 0, scope = "", view = "2d", compare = "") {
   const url = new URL(location.href);
   url.search = new URLSearchParams({screen: "architecture", ...(id ? {ckpt: id} : {}), ...(selection ? {sel: selection} : {}),
-    ...(unit ? {u: String(unit)} : {}), ...(scope ? {scope} : {})}).toString();
+    ...(unit ? {u: String(unit)} : {}), ...(scope ? {scope} : {}), ...(view === "3d" ? {view} : {}), ...(compare ? {compare} : {})}).toString();
   history.replaceState(null, "", url);
 }
 const percentage = (derived: number, total: number) => total ? (derived === total ? 100 : Math.min(99.9, 100 * derived / total)).toFixed(1) + "%" : "—";
 
-function ModuleOutline({rows, shown, selected, expanded, searching, matched, fallback, onSelect, onOpen, onExpand}: {
+export function ModuleOutline({rows, shown, selected, expanded, searching, matched, fallback, onSelect, onOpen, onExpand}: {
   rows: Map<string, Row>; shown: Set<string>; selected: string; expanded: Set<string>; searching: boolean; matched: number; fallback: boolean;
   onSelect: (id: string) => void; onOpen: (path: string) => void; onExpand: (id: string) => void;
 }) {
@@ -114,8 +115,19 @@ function ModuleOutline({rows, shown, selected, expanded, searching, matched, fal
   </>;
 }
 
-function GraphWorkspace({id, data, openTensor, reference, onAttached}: {id: string; data: NavigatorData; openTensor: OpenTensor; reference: boolean; onAttached: () => void}) {
+function GraphWorkspace({id, data, openTensor, reference, onAttached, checkpoints}: {id: string; data: NavigatorData; openTensor: OpenTensor; reference: boolean; onAttached: () => void; checkpoints: Checkpoint[]}) {
   const [selection, setSelection] = useState(() => query().get("sel") ?? "");
+  const [view, setView] = useState(query().get("view") === "3d" ? "3d" : "2d");
+  const focusView = useRef(false);
+  useEffect(() => {
+    if (focusView.current) {
+      document.querySelector<HTMLElement>(view === "3d" ? ".tn3-scene" : ".an-viewport")?.focus();
+      focusView.current = false;
+    }
+  }, [view]);
+  const [compare, setCompare] = useState(() => checkpoints.some(checkpoint => checkpoint.checkpoint_id === query().get("compare") && checkpoint.checkpoint_id !== id) ? query().get("compare")! : "");
+  const [memberChoice, setMemberChoice] = useState<{selection: string; name: string}>();
+  const [columnChoice,setColumnChoice]=useState<{selection:string;name:string;start:number}>();
   const [unit, setUnit] = useState(() => Math.max(0, Number(query().get("u")) || 0));
   const [scope, setScope] = useState(() => {
     const path = query().get("scope") ?? "";
@@ -136,7 +148,7 @@ function GraphWorkspace({id, data, openTensor, reference, onAttached}: {id: stri
   const node = selection.startsWith("node:") ? selection.slice(5) : "";
   const tensor = selection.startsWith("tensor:") ? selection.slice(7) : "";
   const group = data.groups.find(g => selection === "group:" + g.group_id);
-  const currentUnit = group ? Math.min(group.size - 1, Math.max(0, Math.floor(unit))) : 0;
+  const currentUnit = group ? Math.min(group.size - 1, Math.max(0, Math.floor(unit))) : Math.max(0, Math.floor(unit));
   const tensorMap = useMemo(() => new Map(data.tensors.map(t => [t.name, t])), [data.tensors]);
   const nodes = useMemo(() => new Map(data.nodes.map(n => [n.id, n])), [data.nodes]);
   const scoped = useMemo(() => data.nodes.filter(n => under(n.module_path ?? "", scope)), [data.nodes, scope]);
@@ -148,8 +160,17 @@ function GraphWorkspace({id, data, openTensor, reference, onAttached}: {id: stri
     percentage(coverage.derived, axisTotal(coverage)) + ")" : "";
   const [coverageOpen, setCoverageOpen] = useState(false);
   const detailsForScope = scoped.length <= 600;
+  const candidates = useMemo(() => selectionTensors(data, details, selection), [data, details, selection]);
+  const valueTensor = candidates.find(tensor => memberChoice?.selection === selection && tensor.name === memberChoice.name) ?? candidates[0];
+  const column=columnChoice?.selection===selection&&columnChoice.name===valueTensor?.name?columnChoice.start:0;
+  const slab = useTensorSlab(id, valueTensor, group, currentUnit, view === "3d", compare, column);
+  const viewControl = <div className="an-view-switch" aria-label="Architecture presentation">
+    <button aria-pressed={view === "2d"} onClick={() => setView("2d")}>2D</button>
+    <button aria-pressed={view === "3d"} disabled={!data.summary || !candidates.length} aria-describedby={!data.summary || !candidates.length ? "an-view-reason" : undefined} onClick={() => setView("3d")}
+      title={!data.summary || !candidates.length ? "3D shows tensors. Select a module with parameters." : undefined}>3D</button>
+  </div>;
 
-  useEffect(() => {saveLocation(id, selection, currentUnit, scope);}, [id, selection, currentUnit, scope]);
+  useEffect(() => {saveLocation(id, selection, currentUnit, scope, view, compare);}, [id, selection, currentUnit, scope, view, compare]);
   useEffect(() => {
     let live = true;
     const ids = new Set(detailsForScope ? scoped.map(n => n.id) : []);
@@ -194,6 +215,7 @@ function GraphWorkspace({id, data, openTensor, reference, onAttached}: {id: stri
     } else if (next.startsWith("tensor:")) setTab("Tensor");
     else if (next) setTab("Node");
     else {setTab("Group"); setOverlay("none");}
+    if (!next.startsWith("group:") && next !== selection) setUnit(0);
     if (!next.startsWith("group:") && overlay === "group") setOverlay("none");
     const row = rows.get(next);
     if (row) setOutlineOpen(previous => {
@@ -214,7 +236,7 @@ function GraphWorkspace({id, data, openTensor, reference, onAttached}: {id: stri
     if (path) setOutlineOpen(prev => new Set(prev).add("module:" + path));
   }
   function changeUnit(next: number) {
-    if (group && Number.isInteger(next)) setUnit(Math.max(0, Math.min(group.size - 1, next)));
+    if (Number.isInteger(next) && next >= 0) setUnit(group ? Math.min(group.size - 1, next) : next);
   }
   const shortcutsButton = <button type="button" aria-label="Architecture shortcuts" onClick={() => shortcuts.current?.showModal()}>?</button>;
 
@@ -227,6 +249,7 @@ function GraphWorkspace({id, data, openTensor, reference, onAttached}: {id: stri
       if (e.key === "[" || e.key === "]") changeUnit(currentUnit + (e.key === "[" ? -1 : 1));
       if (e.key === "o" && data.summary) setOverlay(overlays[(overlays.indexOf(overlay) + 1) % overlays.length]);
       if (e.key === "t" && tensor) openTensor(id, tensor);
+      if (e.key === "v" && data.summary && candidates.length) {e.preventDefault(); focusView.current = true; setView(previous => previous === "3d" ? "2d" : "3d");}
       if (e.key === "g") {
         const groupId = tensorMap.get(tensor)?.groups?.[0]?.group_id ?? details[node]?.groups[0];
         if (groupId) select("group:" + groupId);
@@ -241,7 +264,9 @@ function GraphWorkspace({id, data, openTensor, reference, onAttached}: {id: stri
       {coverage ? <button type="button" aria-expanded={coverageOpen} onClick={() => setCoverageOpen(!coverageOpen)}>
         <strong>Graph attached</strong> · {data.summary?.graph.provider} · {coverageText} · {count(coverage.opaque_ops.reduce((n, op) => n + op.count, 0))} opaque · {count(coverage.groups.open)} open groups
       </button> : <span className="an-meta">No graph attached</span>}
-      {shortcutsButton}
+      <label className="an-compare">Compare with <select aria-label="Compare with" value={compare} onChange={e => setCompare(e.target.value)}><option value="">None</option>
+        {checkpoints.filter(checkpoint => checkpoint.checkpoint_id !== id).map(checkpoint => <option key={checkpoint.checkpoint_id} value={checkpoint.checkpoint_id}>{checkpoint.display_name}</option>)}
+      </select></label>{shortcutsButton}
     </div>
     {coverage && coverageOpen && <section className="an-coverage" aria-label="Graph coverage">
             <div><h3>Axes</h3>
@@ -289,21 +314,29 @@ function GraphWorkspace({id, data, openTensor, reference, onAttached}: {id: stri
       {data.summary ? <div className="an-graph-pane">
         {edgeError && <p className="an-inline-alert" role="alert">{edgeError}</p>}
         {detailsForScope && readyScope !== scope && <p className="an-edge-status" role="status">Loading graph connections…</p>}
-        <NavigatorCanvas data={data} details={details} scope={scope} expanded={expansion} selection={selection}
+        {view === "3d" ? <><div className="an-canvas-bar">{viewControl}<span className="an-meta">Tensor geometry · read-only</span></div>
+          <TensorNavigator3D slab={slab} tensors={candidates} nodes={data.nodes} onTensor={name => setMemberChoice({selection, name})} onUnit={changeUnit}
+            onColumn={start=>{if(valueTensor)setColumnChoice({selection,name:valueTensor.name,start});}}
+            openTensor={selector => openTensor(id, selector.tensor, false, JSON.stringify(selector), compare)}/></> :
+        <NavigatorCanvas controls={viewControl} data={data} details={details} scope={scope} expanded={expansion} selection={selection}
           group={group} members={members} overlay={overlay} matching={searchResult.matching} searching={!!search.trim()} unit={currentUnit}
           showDetails={detailsForScope} connectionsReady={readyScope === scope && !edgeError} onSelect={select} onScope={scopeTo}
-          onExpand={path => setExpansion(prev => toggle(prev, path))} onOverlay={setOverlay}/>
-      </div> : <AttachCard id={id} offers={data.offers} reference={reference} onAttached={onAttached}/>}
+          onExpand={path => setExpansion(prev => toggle(prev, path))} onOverlay={setOverlay}/>}
+        {!candidates.length && <p id="an-view-reason" className="an-meta an-view-reason">3D shows tensors. Select a module with parameters.</p>}
+      </div> : <div className="an-graph-pane"><div className="an-canvas-bar">{viewControl}<span id="an-view-reason" className="an-meta">3D requires a graph and parameter selection.</span></div>
+        <AttachCard id={id} offers={data.offers} reference={reference} onAttached={onAttached}/></div>}
       <NavigatorInspector checkpoint={id} tab={tab} setTab={setTab} node={details[node]} tensor={tensorMap.get(tensor)}
         module={selection.startsWith("module:") ? selection.slice(7) : undefined}
         group={group} groups={search === "open" ? data.groups.filter(g => !g.closed) : search === "closed" ? data.groups.filter(g => g.closed) : data.groups}
         tensors={tensorMap} unit={currentUnit} setUnit={changeUnit} nodeError={nodeError?.id === node ? nodeError.text : undefined}
-        onSelect={select} onNode={showNode} openTensor={openTensor} graph={!!data.summary}/>
+        onSelect={select} onNode={showNode} openTensor={(checkpoint,name,importing,slice)=>openTensor(checkpoint,name,importing,slice,compare)} graph={!!data.summary} profile={view !== "3d"}>
+        {view === "3d" && <TensorSlabValues slab={slab}/>}
+      </NavigatorInspector>
     </div>
     <dialog ref={shortcuts} className="an-dialog"><h2>Architecture shortcuts</h2>
       <dl className="an-facts"><dt>/</dt><dd>Search the outline</dd><dt>↑ ↓ ← →</dt><dd>Move, expand or collapse</dd>
         <dt>Enter</dt><dd>Select an outline row or enter a canvas frame</dd><dt>Backspace</dt><dd>Up one canvas scope</dd>
-        <dt>g · t · o</dt><dd>Group · Tensors · cycle overlay</dd><dt>[ · ]</dt><dd>Previous or next unit</dd></dl>
+        <dt>g · t · o · v</dt><dd>Group · Tensors · cycle overlay · 2D/3D</dd><dt>[ · ]</dt><dd>Previous or next unit</dd></dl>
       <form method="dialog"><button>Close</button></form>
     </dialog>
   </div>;
@@ -382,7 +415,7 @@ export function ArchitectureNavigator({openTensor, checkpoint: id, checkpoints, 
     <main id="work" tabIndex={-1}>
       {error ? <p className="an-inline-alert" role="alert">{error} <button onClick={() => {setError(""); setRetry(r => r + 1);}}>Retry</button></p> :
         data ? <GraphWorkspace key={id + (data.summary?.graph.ir_sha256 ?? "")} id={id} data={data} openTensor={openTensor}
-          reference={active?.origin === "fixture"} onAttached={() => {onAttached(); setRetry(r => r + 1);}}/> :
+          reference={active?.origin === "fixture"} checkpoints={checkpoints ?? []} onAttached={() => {onAttached(); setRetry(r => r + 1);}}/> :
         checkpoints?.length === 0 ? <p className="an-empty">Import a checkpoint to inspect its architecture.</p> :
           <p className="an-empty" role="status">Loading architecture…</p>}
     </main>
